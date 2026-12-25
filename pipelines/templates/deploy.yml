@@ -1,0 +1,61 @@
+parameters:
+- name: envName
+  type: string
+- name: dependsOn
+  type: string
+
+stages:
+- stage: Deploy_${{ parameters.envName }}
+  displayName: Deploy ${{ parameters.envName }}
+  dependsOn: ${{ parameters.dependsOn }}
+  condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+  jobs:
+  - deployment: apply_${{ parameters.envName }}
+    environment: ${{ parameters.envName }}   # approvals are configured on this Environment
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+
+          - task: TerraformInstaller@1
+            inputs:
+              terraformVersion: $(tfVersion)
+
+          - task: AzureCLI@2
+            displayName: Terraform init and plan
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              addSpnToEnvironment: true
+              workingDirectory: $(workDir)
+              inlineScript: |
+                export ARM_USE_OIDC=true
+                export ARM_CLIENT_ID=$servicePrincipalId
+                export ARM_OIDC_TOKEN=$idToken
+                export ARM_TENANT_ID=$tenantId
+                export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+                export TF_VAR_admin_ssh_public_key="$(adminSshPublicKey)"
+
+                terraform init -input=false -backend-config=envs/${{ parameters.envName }}.backend.hcl
+                terraform plan -input=false -var-file=envs/${{ parameters.envName }}.tfvars \
+                  -out=${{ parameters.envName }}.tfplan
+
+          - task: AzureCLI@2
+            displayName: Terraform apply
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              addSpnToEnvironment: true
+              workingDirectory: $(workDir)
+              inlineScript: |
+                export ARM_USE_OIDC=true
+                export ARM_CLIENT_ID=$servicePrincipalId
+                export ARM_OIDC_TOKEN=$idToken
+                export ARM_TENANT_ID=$tenantId
+                export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+                export TF_VAR_admin_ssh_public_key="$(adminSshPublicKey)"
+
+                terraform apply -input=false -auto-approve ${{ parameters.envName }}.tfplan

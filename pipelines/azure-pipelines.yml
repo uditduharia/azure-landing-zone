@@ -1,0 +1,40 @@
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [infra/*, modules/*, pipelines/*]
+
+pr:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  tfVersion: '1.9.8'
+  serviceConnection: 'sc-azure-landingzone'
+  workDir: '$(System.DefaultWorkingDirectory)/infra'
+  # Define adminSshPublicKey as a pipeline variable in the Azure DevOps UI
+
+stages:
+- stage: Validate
+  jobs:
+  - job: validate
+    steps:
+    - template: templates/validate.yml
+
+- template: templates/deploy.yml
+  parameters:
+    envName: dev
+    dependsOn: Validate
+
+- template: templates/deploy.yml
+  parameters:
+    envName: uat
+    dependsOn: Deploy_dev
+
+- template: templates/deploy.yml
+  parameters:
+    envName: prod
+    dependsOn: Deploy_uat

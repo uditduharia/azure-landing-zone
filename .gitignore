@@ -1,0 +1,44 @@
+
+# Terraform directories
+.terraform/
+
+# Terraform state files
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Terraform variable files containing sensitive values
+*.tfvars
+*.tfvars.json
+
+# Terraform crash logs
+crash.log
+crash.*.log
+
+# Terraform override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Terraform CLI configuration
+.terraformrc
+terraform.rc
+
+# Sensitive credentials
+*.pem
+*.key
+*.pfx
+*.p12
+*.cer
+
+# Environment variables
+.env
+.env.*
+
+# OS files
+.DS_Store
+
+# Editor files
+.vscode/
+.idea/

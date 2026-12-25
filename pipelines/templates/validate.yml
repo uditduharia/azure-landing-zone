@@ -1,0 +1,32 @@
+steps:
+- checkout: self
+
+- task: TerraformInstaller@1
+  displayName: Install Terraform
+  inputs:
+    terraformVersion: $(tfVersion)
+
+- script: terraform fmt -check -recursive
+  displayName: Terraform fmt
+  workingDirectory: $(System.DefaultWorkingDirectory)
+
+- script: |
+    terraform init -backend=false
+    terraform validate
+  displayName: Terraform validate
+  workingDirectory: $(workDir)
+
+- script: |
+    pip install checkov
+    checkov -d . --quiet --soft-fail
+  displayName: Checkov scan
+
+- script: |
+    curl -s https://raw.githubusercontent.com/aquasecurity/tfsec/master/scripts/install_linux.sh | bash
+    tfsec . --soft-fail
+  displayName: tfsec scan
+
+- script: |
+    docker run --rm -v "$(pwd):/repo" zricethezav/gitleaks:latest detect --source /repo --no-git
+  displayName: Gitleaks secret scan
+  workingDirectory: $(System.DefaultWorkingDirectory)
