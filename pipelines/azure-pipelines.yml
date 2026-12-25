@@ -1,8 +1,12 @@
 trigger:
   branches:
-    include: [main]
+    include:
+    - main
   paths:
-    include: [infra/*, modules/*, pipelines/*]
+    include:
+    - infra/*
+    - modules/*
+    - pipelines/*
 
 parameters:
 - name: runApply
@@ -17,8 +21,7 @@ variables:
   tfVersion: '1.9.8'
   serviceConnection: 'sc-azure-landingzone'
   workDir: '$(System.DefaultWorkingDirectory)/infra'
-  tfStateStorageAccount: 'APNA-ASLI-STORAGE-ACCOUNT-NAAM'
-  # adminSshPublicKey is defined as a secret pipeline variable in the Azure DevOps UI
+  tfStateStorageAccount: 'sttfstateudit001'
 
 stages:
 - stage: Validate
@@ -32,16 +35,3 @@ stages:
     envName: dev
     dependsOn: Validate
     runApply: ${{ parameters.runApply }}
-
-# UAT and Prod are disabled for now. Uncomment later.
-# - template: templates/deploy.yml
-#   parameters:
-#     envName: uat
-#     dependsOn: Deploy_dev
-#     runApply: true
-#
-# - template: templates/deploy.yml
-#   parameters:
-#     envName: prod
-#     dependsOn: Deploy_uat
-#     runApply: true
