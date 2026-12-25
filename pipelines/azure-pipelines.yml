@@ -4,9 +4,11 @@ trigger:
   paths:
     include: [infra/*, modules/*, pipelines/*]
 
-pr:
-  branches:
-    include: [main]
+parameters:
+- name: runApply
+  displayName: Run terraform apply (dev)?
+  type: boolean
+  default: false
 
 pool:
   vmImage: ubuntu-latest
@@ -15,7 +17,8 @@ variables:
   tfVersion: '1.9.8'
   serviceConnection: 'sc-azure-landingzone'
   workDir: '$(System.DefaultWorkingDirectory)/infra'
-  # Define adminSshPublicKey as a pipeline variable in the Azure DevOps UI
+  tfStateStorageAccount: 'APNA-ASLI-STORAGE-ACCOUNT-NAAM'
+  # adminSshPublicKey is defined as a secret pipeline variable in the Azure DevOps UI
 
 stages:
 - stage: Validate
@@ -28,13 +31,17 @@ stages:
   parameters:
     envName: dev
     dependsOn: Validate
+    runApply: ${{ parameters.runApply }}
 
-- template: templates/deploy.yml
-  parameters:
-    envName: uat
-    dependsOn: Deploy_dev
-
-- template: templates/deploy.yml
-  parameters:
-    envName: prod
-    dependsOn: Deploy_uat
+# UAT and Prod are disabled for now. Uncomment later.
+# - template: templates/deploy.yml
+#   parameters:
+#     envName: uat
+#     dependsOn: Deploy_dev
+#     runApply: true
+#
+# - template: templates/deploy.yml
+#   parameters:
+#     envName: prod
+#     dependsOn: Deploy_uat
+#     runApply: true
