@@ -1,32 +1,31 @@
 steps:
 - checkout: self
 
-- task: TerraformInstaller@1
-  displayName: Install Terraform
-  inputs:
-    terraformVersion: $(tfVersion)
+cd ~/Desktop/azure-landing-zone
 
-- script: terraform fmt -check -recursive
-  displayName: Terraform fmt
-  workingDirectory: $(System.DefaultWorkingDirectory)
+python3 - <<'PY'
+import re
 
-- script: |
-    terraform init -backend=false
-    terraform validate
-  displayName: Terraform validate
-  workingDirectory: $(workDir)
+def patch(path):
+    s = open(path).read()
+    pattern = re.compile(r'^([ \t]*)- task: TerraformInstaller@1\n(?:\1[ \t]+.*\n)+', re.M)
 
-- script: |
-    pip install checkov
-    checkov -d . --quiet --soft-fail
-  displayName: Checkov scan
+    def repl(m):
+        i = m.group(1)
+        return (
+            f"{i}- script: |\n"
+            f"{i}    curl -fsSL -o /tmp/tf.zip https://releases.hashicorp.com/terraform/$(tfVersion)/terraform_$(tfVersion)_linux_amd64.zip\n"
+            f"{i}    sudo unzip -o /tmp/tf.zip -d /usr/local/bin\n"
+            f"{i}    terraform version\n"
+            f"{i}  displayName: Install Terraform\n"
+        )
 
-- script: |
-    curl -s https://raw.githubusercontent.com/aquasecurity/tfsec/master/scripts/install_linux.sh | bash
-    tfsec . --soft-fail
-  displayName: tfsec scan
+    new, n = pattern.subn(repl, s)
+    open(path, "w").write(new)
+    print(path, "-> replaced", n)
 
-- script: |
-    docker run --rm -v "$(pwd):/repo" zricethezav/gitleaks:latest detect --source /repo --no-git
-  displayName: Gitleaks secret scan
-  workingDirectory: $(System.DefaultWorkingDirectory)
+patch("pipelines/templates/validate.yml")
+patch("pipelines/templates/deploy.yml")
+PY
+
+grep -rn "TerraformInstaller" pipelines/ || echo "TerraformInstaller hat gaya"

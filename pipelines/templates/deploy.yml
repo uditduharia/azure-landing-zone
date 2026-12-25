@@ -21,48 +21,31 @@ stages:
           steps:
           - checkout: self
 
-          - task: TerraformInstaller@1
-            inputs:
-              terraformVersion: $(tfVersion)
+          cd ~/Desktop/azure-landing-zone
 
-          - task: AzureCLI@2
-            displayName: Terraform init and plan
-            inputs:
-              azureSubscription: $(serviceConnection)
-              scriptType: bash
-              scriptLocation: inlineScript
-              addSpnToEnvironment: true
-              workingDirectory: $(workDir)
-              inlineScript: |
-                export ARM_USE_OIDC=true
-                export ARM_CLIENT_ID=$servicePrincipalId
-                export ARM_OIDC_TOKEN=$idToken
-                export ARM_TENANT_ID=$tenantId
-                export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
-                export ARM_ACCESS_KEY=$(az storage account keys list -g rg-tfstate -n $(tfStateStorageAccount) --query "[0].value" -o tsv)
-                export TF_VAR_admin_ssh_public_key="$(adminSshPublicKey)"
+python3 - <<'PY'
+import re
 
-                terraform init -input=false -backend-config=envs/${{ parameters.envName }}.backend.hcl
-                terraform plan -input=false -lock-timeout=5m \
-                  -var-file=envs/${{ parameters.envName }}.tfvars \
-                  -out=${{ parameters.envName }}.tfplan
+def patch(path):
+    s = open(path).read()
+    pattern = re.compile(r'^([ \t]*)- task: TerraformInstaller@1\n(?:\1[ \t]+.*\n)+', re.M)
 
-          - ${{ if eq(parameters.runApply, true) }}:
-            - task: AzureCLI@2
-              displayName: Terraform apply
-              inputs:
-                azureSubscription: $(serviceConnection)
-                scriptType: bash
-                scriptLocation: inlineScript
-                addSpnToEnvironment: true
-                workingDirectory: $(workDir)
-                inlineScript: |
-                  export ARM_USE_OIDC=true
-                  export ARM_CLIENT_ID=$servicePrincipalId
-                  export ARM_OIDC_TOKEN=$idToken
-                  export ARM_TENANT_ID=$tenantId
-                  export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
-                  export ARM_ACCESS_KEY=$(az storage account keys list -g rg-tfstate -n $(tfStateStorageAccount) --query "[0].value" -o tsv)
-                  export TF_VAR_admin_ssh_public_key="$(adminSshPublicKey)"
+    def repl(m):
+        i = m.group(1)
+        return (
+            f"{i}- script: |\n"
+            f"{i}    curl -fsSL -o /tmp/tf.zip https://releases.hashicorp.com/terraform/$(tfVersion)/terraform_$(tfVersion)_linux_amd64.zip\n"
+            f"{i}    sudo unzip -o /tmp/tf.zip -d /usr/local/bin\n"
+            f"{i}    terraform version\n"
+            f"{i}  displayName: Install Terraform\n"
+        )
 
-                  terraform apply -input=false -auto-approve ${{ parameters.envName }}.tfplan
+    new, n = pattern.subn(repl, s)
+    open(path, "w").write(new)
+    print(path, "-> replaced", n)
+
+patch("pipelines/templates/validate.yml")
+patch("pipelines/templates/deploy.yml")
+PY
+
+grep -rn "TerraformInstaller" pipelines/ || echo "TerraformInstaller hat gaya"
